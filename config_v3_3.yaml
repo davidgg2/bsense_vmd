@@ -1,0 +1,98 @@
+# V3.3 fusion-tracker config — based on V3.1, adds a min bbox area
+# floor (w*h >= 200 px) on BOTH the YOLO and VMD branches to suppress
+# the tiny-blip false alarms that V3.1 still produced on featureless
+# terrain. YOLO runs at ~3 fps (compute-constrained); VMD/MOG2 still
+# every frame.
+#
+# YOLO confirmation rule (clarified 2026-05-24):
+#   "At least 2 detections of the same track, spaced >= 0.8 seconds
+#    of source-video time apart" — replaces V3.1's lifetime>=20 step
+#    calls gate (which under frame skip translated to lifetime>=20*skip
+#    source frames = 6.4-9.6s and was over-filtering).
+#
+# Wiring (in dual_fusion_tracker.py): YoloBranch is now constructed
+# with fps = source_fps / frame_skip_yolo, so min_seconds=0.8 maps to
+# the effective YOLO step rate (3.125 step/s -> min_lifetime≈3 step calls
+# which span >=0.8s of source video).
+#
+# Changes vs config_v3_1.yaml:
+#   frame_skip_yolo            1   -> 8    25fps / 8 = ~3.13 fps YOLO.
+#   yolo.min_hits              1   -> 2    require >= 2 matched-frame hits
+#   yolo.min_high_conf_hits    3   -> 0    drop the high-conf-hits gate
+#                                          (user clarified: simple 2-hit + 0.8s
+#                                          span criterion, no separate conf gate)
+#   yolo.min_bbox_area         new -> 200  drop bboxes with w*h < 200 px^2
+#                                          BEFORE the tracker.
+#   vmd.min_bbox_area          new -> 200  same rule for VMD blobs (after the
+#                                          existing contour-area + aspect gates
+#                                          and before TinyCNN classification).
+
+device: cuda
+half: false
+
+run_yolo: true
+run_vmd:  true
+
+frame_skip_yolo: 8                # V3.3 — was 1 (25fps / 8 = ~3 fps)
+frame_skip_vmd:  1
+
+yolo:
+  model_path: D:\bsense\best_shalom\best 1.pt
+  imgsz:    640
+  conf:     0.50
+  iou_nms:  0.45
+  iou_track: 0.30
+  # V3.3.1: at frame_skip=8 the same car moves ~80-100 px between YOLO
+  # inferences and IoU drops to 0. The old hardcoded centroid_gate=50
+  # made every step birth a new one-hit track. 200 covers ~100 px
+  # vehicle motion (sweep verified on 140130 frames 2688-2728) with
+  # margin, while per-class matching keeps cars/persons separated.
+  centroid_gate: 200
+  max_age:  15
+  min_hits: 2                     # V3.3 — >=2 matched hits
+  min_seconds:        0.8         # V3.3 semantics: source-time span via effective fps
+  high_conf:          0.70
+  min_high_conf_hits: 0           # V3.3 — disabled; no separate high-conf gate
+  publish_conf:       0.55
+  min_bbox_area:      200         # V3.3 — drop w*h < 200 px^2
+
+vmd:
+  tinycnn_model_path: D:\bsense\small_target_nn\crop_dataset\models\best_model.pth
+  channels: 1
+  img_size: 96
+  bbox_scale: 4.0
+  conf_thresh: 0.70
+  min_seconds: 1.5
+  min_hits:    15
+  max_distance: 30
+  max_age: 6
+  mog2_history: 300
+  mog2_var_thr: 12.0
+  morph_open_ksize: 3
+  morph_close_ksize: 5
+  morph_close_iters: 2
+  min_contour_area: 10
+  max_contour_area: 3000
+  aspect_min: 0.2
+  aspect_max: 5.0
+  min_bbox_area: 200              # V3.3 — drop w*h < 200 px^2
+
+fusion:
+  iou_match: 0.25
+  # V3.3.1: frame_skip_yolo=8 + cars moving ~12 px/source-frame means a
+  # global track's bbox can be ~96 px stale when the next YOLO inference
+  # lands. Original centroid_match=30 fragmented one long-visible car into
+  # five back-to-back 8-frame tracks (see 140130 frames 2472-2511).
+  # 150 covers the observed displacements with margin; per-class
+  # matching keeps it safe.
+  centroid_match: 150
+  max_age: 20
+  prefer_yolo_above: 0.50
+  min_frames_for_export: 8
+
+output:
+  side_by_side: true
+  draw_trajectories: true
+  trail_len: 30
+  min_frames_to_draw: 5
+  overwrite: true
