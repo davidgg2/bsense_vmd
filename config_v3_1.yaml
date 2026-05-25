@@ -1,0 +1,87 @@
+# V3.1 fusion-tracker config — relaxes the four V3 gates that were
+# over-filtering legitimate vehicles (2026-05-24 review: night_20260511_111746
+# screenshots 111158 / 111305 showed a 26-frame VMD vehicle track existing in
+# JSON but hidden by min_frames_to_draw=15, and a 35-frame gap caused by
+# vmd.max_age=3).
+#
+# Changes vs config_v3.yaml:
+#   output.min_frames_to_draw    15 -> 5    render boxes during the first
+#                                            5 frames of a track; V3 was hiding
+#                                            half the lifetime of short cars.
+#   vmd.max_age                  3  -> 6    brief MOG2 dropouts no longer
+#                                            kill the track.
+#   vmd.min_hits                 25 -> 15   paired with the new max_age so
+#                                            flicker still can't qualify.
+#   fusion.min_frames_for_export 15 -> 8    match V2 export floor; otherwise
+#                                            short legit cars only export half.
+#
+# YOLO gates are unchanged from V3 — they were doing real work suppressing
+# the screenshot-1/2/3/4 false alarms.
+#
+# Original V3 changes vs config.yaml (v2) are preserved below for reference:
+#   yolo.conf                0.40 -> 0.50   drop bottom tail on foliage / empty.
+#   yolo.high_conf           0.65 -> 0.70   tighter confirmation gate.
+#   yolo.min_high_conf_hits  2    -> 3      one more high-conf hit needed.
+#   yolo.min_seconds         0.5  -> 0.8    20 frames @25fps before publish.
+#   yolo.publish_conf        new  -> 0.55   non-sticky gate.
+#   vmd.conf_thresh          0.50 -> 0.70   raise TinyCNN floor.
+#   vmd.min_hits             new  -> 15     (V3 was 25; V3.1 lowers to 15).
+#   vmd.max_age              10   -> 6      (V3 was 3; V3.1 raises to 6).
+#   fusion.min_frames_for_export 8 -> 8     (V3 was 15; V3.1 back to 8).
+#   output.min_frames_to_draw    new -> 5   (V3 was 15; V3.1 lowers to 5).
+
+device: cuda
+half: false
+
+run_yolo: true
+run_vmd:  true
+
+frame_skip_yolo: 1
+frame_skip_vmd:  1
+
+yolo:
+  model_path: D:\bsense\best_shalom\best 1.pt
+  imgsz:    640
+  conf:     0.50
+  iou_nms:  0.45
+  iou_track: 0.30
+  max_age:  15
+  min_hits: 1
+  min_seconds:        0.8
+  high_conf:          0.70
+  min_high_conf_hits: 3
+  publish_conf:       0.55
+
+vmd:
+  tinycnn_model_path: D:\bsense\small_target_nn\crop_dataset\models\best_model.pth
+  channels: 1
+  img_size: 96
+  bbox_scale: 4.0
+  conf_thresh: 0.70
+  min_seconds: 1.5
+  min_hits:    15                   # V3.1 — was 25
+  max_distance: 30
+  max_age: 6                        # V3.1 — was 3
+  mog2_history: 300
+  mog2_var_thr: 12.0
+  morph_open_ksize: 3
+  morph_close_ksize: 5
+  morph_close_iters: 2
+  min_contour_area: 10
+  max_contour_area: 3000
+  aspect_min: 0.2
+  aspect_max: 5.0
+
+fusion:
+  iou_match: 0.25
+  centroid_match: 30
+  max_age: 20
+  prefer_yolo_above: 0.50
+  min_frames_for_export: 8          # V3.1 — was 15
+
+output:
+  side_by_side: true
+  draw_trajectories: true
+  trail_len: 30
+  min_frames_to_draw: 5             # V3.1 — was 15
+  overwrite: false

@@ -1,0 +1,56 @@
+# Desktop / RTX preset. Higher fidelity, slower per frame but happy on GPU.
+
+device: cuda
+half: false
+
+run_yolo: true
+run_vmd:  true
+
+frame_skip_yolo: 1
+frame_skip_vmd:  1
+
+yolo:
+  model_path: D:\bsense\best_shalom\best 1.pt
+  imgsz:    640
+  conf:     0.30            # a bit lower than default -> more recall
+  iou_nms:  0.45
+  iou_track: 0.30
+  max_age:  15
+  min_hits: 1
+  # False-alarm filter: a track is only published once it has lived
+  # >= min_seconds AND has >= min_high_conf_hits updates with conf >= high_conf.
+  min_seconds:        0.5
+  high_conf:          0.65
+  min_high_conf_hits: 2
+
+vmd:
+  tinycnn_model_path: D:\bsense\small_target_nn\crop_dataset\models\best_model.pth
+  channels: 1
+  img_size: 96
+  bbox_scale: 4.0
+  conf_thresh: 0.50
+  min_seconds: 1.5
+  max_distance: 30
+  max_age: 10
+  mog2_history: 300
+  mog2_var_thr: 12.0
+  morph_open_ksize: 3
+  morph_close_ksize: 5
+  morph_close_iters: 2
+  min_contour_area: 10
+  max_contour_area: 3000
+  aspect_min: 0.2
+  aspect_max: 5.0
+
+fusion:
+  iou_match: 0.25
+  centroid_match: 30
+  max_age: 20
+  prefer_yolo_above: 0.50
+  min_frames_for_export: 8
+
+output:
+  side_by_side: true        # write the 4-pane debug video on desktop
+  draw_trajectories: true
+  trail_len: 40
+  overwrite: false

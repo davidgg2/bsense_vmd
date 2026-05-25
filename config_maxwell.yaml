@@ -1,0 +1,57 @@
+# Jetson Nano / Maxwell preset (low compute budget).
+# Strategy: small YOLO input, YOLO every 3rd frame, MOG2 every frame,
+# TinyCNN only on stable tracks (already the default).
+
+device: cuda
+half: true                  # use FP16 (works with TensorRT engine, often OK with .pt)
+
+run_yolo: true
+run_vmd:  true
+
+frame_skip_yolo: 3          # YOLO once per 3 frames -- huge savings
+frame_skip_vmd:  1
+
+yolo:
+  model_path: /home/jetson/models/best 1.pt   # update for your install
+  imgsz:    320             # 320 is a sweet spot on Maxwell
+  conf:     0.40
+  iou_nms:  0.45
+  iou_track: 0.30
+  max_age:  20              # higher because we run YOLO less often
+  min_hits: 1
+  # False-alarm filter (applied BEFORE fusion).
+  min_seconds:        0.5
+  high_conf:          0.65
+  min_high_conf_hits: 2
+
+vmd:
+  tinycnn_model_path: /home/jetson/models/best_model.pth
+  channels: 1
+  img_size: 96
+  bbox_scale: 4.0
+  conf_thresh: 0.50
+  min_seconds: 1.5
+  max_distance: 30
+  max_age: 10
+  mog2_history: 300
+  mog2_var_thr: 12.0
+  morph_open_ksize: 3
+  morph_close_ksize: 5
+  morph_close_iters: 2
+  min_contour_area: 10
+  max_contour_area: 3000
+  aspect_min: 0.2
+  aspect_max: 5.0
+
+fusion:
+  iou_match: 0.25
+  centroid_match: 30
+  max_age: 20
+  prefer_yolo_above: 0.50
+  min_frames_for_export: 8
+
+output:
+  side_by_side: false       # disable 4-pane to save disk + encode time
+  draw_trajectories: true
+  trail_len: 20
+  overwrite: false

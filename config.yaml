@@ -1,0 +1,60 @@
+# Default fusion-tracker config (desktop GPU profile)
+# Override fields by passing --config <file> to dual_fusion_tracker.py /
+# run_all_movies.py, or by giving inline CLI flags.
+
+device: cuda                # cuda | cpu
+half: false                 # FP16 inference for YOLO (helps on TensorRT)
+
+run_yolo: true
+run_vmd:  true
+
+frame_skip_yolo: 1          # run YOLO every Nth frame (1 = every frame)
+frame_skip_vmd:  1          # MOG2 always sees every frame, only crop+classify on these
+
+yolo:
+  model_path: D:\bsense\best_shalom\best 1.pt
+  imgsz:    640
+  conf:     0.40
+  iou_nms:  0.45
+  iou_track: 0.30           # IoU gate for matching tracker tracks ↔ detections
+  max_age:  15              # frames a YOLO track can coast unseen
+  min_hits: 1               # frames before publishing a track
+  # False-alarm filter (applied BEFORE fusion):
+  # publish a YOLO track only once it has lived >= min_seconds
+  # AND has >= min_high_conf_hits updates with conf >= high_conf.
+  min_seconds:        0.5
+  high_conf:          0.65
+  min_high_conf_hits: 2
+
+vmd:
+  tinycnn_model_path: D:\bsense\small_target_nn\crop_dataset\models\best_model.pth
+  channels: 1
+  img_size: 96
+  bbox_scale: 4.0
+  conf_thresh: 0.50
+  min_seconds: 1.5          # candidate must persist this long before NN sees it
+  max_distance: 30          # tracker centroid match gate (px)
+  max_age: 10
+  # MOG2 + morph (mog_morph criteria from mog_vmd_v1; tuned for high recall)
+  mog2_history: 300
+  mog2_var_thr: 12.0
+  morph_open_ksize: 3
+  morph_close_ksize: 5
+  morph_close_iters: 2
+  min_contour_area: 10
+  max_contour_area: 3000
+  aspect_min: 0.2
+  aspect_max: 5.0
+
+fusion:
+  iou_match: 0.25           # IoU threshold to call two boxes the same target
+  centroid_match: 30        # OR centroid distance (px) within which we still merge
+  max_age: 20               # global track dies after this many unseen frames
+  prefer_yolo_above: 0.50   # use YOLO bbox when its conf >= this; else use VMD bbox
+  min_frames_for_export: 8  # tracks shorter than this aren't written to tracks.json
+
+output:
+  side_by_side: false       # write 4-pane debug video too
+  draw_trajectories: true
+  trail_len: 30
+  overwrite: false

@@ -1,0 +1,87 @@
+# V3 fusion-tracker config — tuned to suppress false alarms after the
+# 2026-05-23 review of results_v2 (see the screenshots from
+# C:\Users\DavidGlickman\Pictures\Screenshots\Screenshot 2026-05-23 0841*..0852*).
+#
+# Changes vs config.yaml (v2):
+#
+#   yolo.conf                0.40 -> 0.50   drop the bottom tail that fired
+#                                            on foliage / empty terrain.
+#   yolo.high_conf           0.65 -> 0.70   tighter confirmation gate.
+#   yolo.min_high_conf_hits  2    -> 3      one more high-conf hit needed.
+#   yolo.min_seconds         0.5  -> 0.8    20 frames @25fps before publish.
+#   yolo.publish_conf        new  -> 0.55   NEW non-sticky gate: stop drawing
+#                                            a confirmed track if its current
+#                                            conf collapses back to the floor
+#                                            (was causing screenshot #1).
+#   vmd.conf_thresh          0.50 -> 0.70   TinyCNN car/person confusion is
+#                                            at 0.50-0.70; raise the floor.
+#                                            Fixes screenshot #5.
+#   vmd.max_age              10   -> 3      stops flicker keep-alive that
+#                                            smuggled low-hits tracks past
+#                                            the 1.5s lifetime gate.
+#   vmd.min_hits             new  -> 25     NEW: actual MOG2 matches (not
+#                                            coast frames) required before
+#                                            classification. Fixes the
+#                                            screenshot #6 "short trajectory"
+#                                            bug — old gate was lifetime, not
+#                                            hits.
+#   fusion.min_frames_for_export 8  -> 15   trim the export-floor tail.
+#   output.min_frames_to_draw    new -> 15  NEW: don't render boxes that the
+#                                            JSON gate would reject — keeps
+#                                            the video honest.
+
+device: cuda
+half: false
+
+run_yolo: true
+run_vmd:  true
+
+frame_skip_yolo: 1
+frame_skip_vmd:  1
+
+yolo:
+  model_path: D:\bsense\best_shalom\best 1.pt
+  imgsz:    640
+  conf:     0.50
+  iou_nms:  0.45
+  iou_track: 0.30
+  max_age:  15
+  min_hits: 1
+  min_seconds:        0.8
+  high_conf:          0.70
+  min_high_conf_hits: 3
+  publish_conf:       0.55          # V3 — non-sticky publication
+
+vmd:
+  tinycnn_model_path: D:\bsense\small_target_nn\crop_dataset\models\best_model.pth
+  channels: 1
+  img_size: 96
+  bbox_scale: 4.0
+  conf_thresh: 0.70                 # V3 — was 0.50
+  min_seconds: 1.5
+  min_hits:    25                   # V3 — was implicit 0
+  max_distance: 30
+  max_age: 3                        # V3 — was 10
+  mog2_history: 300
+  mog2_var_thr: 12.0
+  morph_open_ksize: 3
+  morph_close_ksize: 5
+  morph_close_iters: 2
+  min_contour_area: 10
+  max_contour_area: 3000
+  aspect_min: 0.2
+  aspect_max: 5.0
+
+fusion:
+  iou_match: 0.25
+  centroid_match: 30
+  max_age: 20
+  prefer_yolo_above: 0.50
+  min_frames_for_export: 15         # V3 — was 8
+
+output:
+  side_by_side: true                # V3 — write the 4-pane for comparison
+  draw_trajectories: true
+  trail_len: 30
+  min_frames_to_draw: 15            # V3 — don't draw what the JSON would drop
+  overwrite: false

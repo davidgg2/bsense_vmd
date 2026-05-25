@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+
+# Run outputs
+debug/
+day/
+out/
+json/
+logs/
+results/
+results_*/
+run_summary.json
+*.mp4
+*.log
+
+# Probe / experimental configs not part of the released versions
+config_v3_1_lowvmd.yaml
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Models OUTSIDE the repo's own models/ dir are not tracked, but the
+# committed weights under models/ ARE tracked (they are referenced by
+# the configs). If you add more weights to models/, leave them
+# untracked by adding the specific filename here.
